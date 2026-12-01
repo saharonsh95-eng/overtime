@@ -112,9 +112,9 @@ main { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(96px + var(--sa
 .iconbtn svg { width: 20px; height: 20px; }
 
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
-.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
-.stat .v { font-size: 30px; font-weight: 800; line-height: 1.1; }
-.stat .k { font-size: 14px; color: var(--muted); font-weight: 600; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 12px 14px; box-shadow: var(--shadow); text-align: center; }
+.stat .v { font-size: 44px; font-weight: 800; line-height: 1.05; }
+.stat .k { font-size: 15px; color: var(--muted); font-weight: 700; margin-top: 4px; }
 .stat.ok .v { color: var(--ok); }
 .stat.warn .v { color: var(--warn); }
 
@@ -268,3 +268,28 @@ label.check input { width: 22px; height: 22px; accent-color: var(--brand); flex:
 .radios input[type=radio] { accent-color: var(--brand); width: 18px; height: 18px; }
 .input.small-in { width: 90px; min-height: 40px; padding: 6px 10px; }
 table.summary td .catline { font-weight: 400; }
+
+/* v6: calendar in "mine", install */
+.mcal-card { padding: 12px; }
+.mcal .cal-d { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; line-height: 1.1; }
+.mcal .cal-d b { font-size: 15px; }
+.mcal .cal-d small { font-size: 10px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+.mcal .cal-d.has-ot { background: var(--brand); border-color: var(--brand); color: #fff; }
+.mcal .cal-d.has-cat { background: #e3f0ff; border-color: #b9d6fb; color: #1a5fb4; }
+.mcal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; margin-top: 10px; align-items: center; }
+.mcal-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.lg { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+.lg.ot { background: var(--brand); }
+.lg.cat { background: #e3f0ff; border: 1px solid #b9d6fb; }
+@media (prefers-color-scheme: dark) {
+  .mcal .cal-d.has-cat { background: #1b2a3d; border-color: #2c4a6e; color: #8ab8ff; }
+  .lg.cat { background: #1b2a3d; border-color: #2c4a6e; }
+}
+.install-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.install-card[hidden], .install-slot[hidden] { display: none; }
+.install-card img { width: 40px; height: 40px; border-radius: 10px; }
+.install-card .grow { flex: 1; min-width: 0; }
+.install-card .x { color: var(--muted); font-size: 16px; padding: 4px 6px; }
+ol.steps { padding-inline-start: 22px; margin: 0 0 16px; line-height: 1.7; }
+ol.steps li { margin-bottom: 6px; }
+.ios-share { width: 18px; height: 18px; vertical-align: -3px; color: #0a84ff; }
