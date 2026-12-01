@@ -50,6 +50,73 @@
   }
   function busy(on) { document.getElementById('busy').hidden = !on; }
 
+  /* ================= התקנה למסך הבית ================= */
+  let installEvt = null;
+  const UA = navigator.userAgent;
+  const isIOS = /iphone|ipad|ipod/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const installHidden = () => { try { return localStorage.getItem('ot_install_hide') === '1'; } catch (e) { return false; } };
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installEvt = e;
+    document.querySelectorAll('.install-slot').forEach((el) => { el.hidden = false; });
+  });
+  window.addEventListener('appinstalled', () => {
+    installEvt = null;
+    document.querySelectorAll('.install-slot').forEach((el) => { el.hidden = true; });
+    toast('האפליקציה נוספה למסך הבית ✓');
+  });
+  const canInstall = () => !isStandalone() && (!!installEvt || isIOS || /android/i.test(UA) || DEMO);
+
+  function installCard() {
+    if (isStandalone() || installHidden()) return '';
+    return `<div class="card install-card install-slot" ${canInstall() ? '' : 'hidden'}>
+      <img src="icons/icon-192.png" alt="">
+      <div class="grow"><b>התקנה במסך הבית</b><div class="muted small">פתיחה בלחיצה אחת, כמו אפליקציה</div></div>
+      <button class="btn primary small" data-install>התקנה</button>
+      <button class="linkbtn x" data-install-x aria-label="סגירה">✕</button>
+    </div>`;
+  }
+  function bindInstallCard(root) {
+    root.querySelectorAll('[data-install]').forEach((b) => { b.onclick = doInstall; });
+    root.querySelectorAll('[data-install-x]').forEach((b) => {
+      b.onclick = () => {
+        try { localStorage.setItem('ot_install_hide', '1'); } catch (e) { /* ignore */ }
+        b.closest('.install-card').remove();
+        toast('אפשר להתקין גם מתפריט החשבון (התמונה למעלה)');
+      };
+    });
+  }
+
+  async function doInstall() {
+    if (installEvt) {
+      installEvt.prompt();
+      const r = await installEvt.userChoice.catch(() => null);
+      installEvt = null;
+      if (r && r.outcome === 'accepted') toast('האפליקציה נוספה למסך הבית ✓');
+      return;
+    }
+    const inApp = /FBAN|FBAV|Instagram|Line\/|WhatsApp|wv\)/i.test(UA);
+    const share = '<svg class="ios-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>';
+    const steps = isIOS ? `
+        ${inApp ? '<div class="banner">הקישור נפתח מתוך אפליקציה אחרת (למשל וואטסאפ). צריך לפתוח אותו קודם בדפדפן Safari.</div>' : ''}
+        <ol class="steps">
+          <li>לוחצים על כפתור השיתוף ${share} בתחתית המסך (או למעלה באייפד).</li>
+          <li>גוללים ובוחרים <b>"הוספה למסך הבית"</b>.</li>
+          <li>לוחצים <b>"הוספה"</b> בפינה העליונה.</li>
+        </ol>`
+      : `
+        <ol class="steps">
+          <li>פותחים את התפריט <b>⋮</b> בפינה העליונה של Chrome.</li>
+          <li>בוחרים <b>"התקנת אפליקציה"</b> או <b>"הוספה למסך הבית"</b>.</li>
+          <li>מאשרים <b>"התקנה"</b>.</li>
+        </ol>`;
+    openSheet(`<h2>התקנה במסך הבית</h2>
+      <p class="muted" style="margin-top:-8px">${isIOS ? 'באייפון Apple לא מאפשרת להתקין בלחיצה אחת, אבל זה לוקח 3 שניות:' : 'הדפדפן לא הציג חלון התקנה. אפשר להתקין ידנית:'}</p>
+      ${steps}
+      <button class="btn ghost block" id="icl">הבנתי</button>`, (root) => { root.querySelector('#icl').onclick = closeSheet; });
+  }
+
   /* ================= API ================= */
   async function api(action, payload, extra) {
     if (DEMO) return window.MockAPI.call(action, payload);
@@ -171,7 +238,10 @@
         <h1>${esc(CFG.TITLE || 'שעות נוספות')}</h1>
         <p>${esc(CFG.SUBTITLE || '')}${expired ? '<br>ההתחברות פגה – יש להתחבר שוב' : '<br>התחברו עם חשבון Google כדי לדווח שעות'}</p>
         <div id="gbtn"></div>
+        ${isStandalone() ? '' : '<button class="linkbtn install-slot" id="linst" style="margin-top:22px" ' + (canInstall() ? '' : 'hidden') + '>📲 התקנה במסך הבית</button>'}
       </div>`;
+    const linst = document.getElementById('linst');
+    if (linst) linst.onclick = doInstall;
     await initGoogle();
     google.accounts.id.renderButton(document.getElementById('gbtn'), {
       theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with', locale: 'he', width: 260,
@@ -255,7 +325,10 @@
       openSheet(`
         <h2>${esc(state.me.name)}</h2>
         <p class="muted" style="margin-top:-8px">${esc(state.me.email)}${state.me.isOwner ? ' · מנהל/ת' : ''}</p>
+        ${isStandalone() ? '' : '<button class="btn primary block" id="inst" style="margin-bottom:10px">התקנה במסך הבית</button>'}
         <button class="btn ghost block" id="so">התנתקות</button>`, (root) => {
+        const inst = root.querySelector('#inst');
+        if (inst) inst.onclick = () => { closeSheet(); doInstall(); };
         root.querySelector('#so').onclick = () => { closeSheet(); if (DEMO) { location.search = ''; } else signOut(); };
       });
     };
@@ -357,6 +430,11 @@
         <div class="stat"><div class="v num">${m.totals.count}</div><div class="k">דיווחים</div></div>
       </div>
       ${cats ? `<div class="catrow">${cats}</div>` : ''}
+      ${installCard()}
+      <div class="card mcal-card">
+        <div class="cal mcal">${mineCalendar(m)}</div>
+        <div class="mcal-legend"><span><i class="lg ot"></i>שעות נוספות</span><span><i class="lg cat"></i>חופש / מחלה וכו׳</span><span class="muted">לחיצה על יום מציגה את הדיווח</span></div>
+      </div>
       <div class="section-title">הדיווחים שלי</div>
       ${all.length ? all.map((e, i) => entryCard(e, `
         <div class="acts">
@@ -376,6 +454,56 @@
     main.querySelectorAll('[data-edit]').forEach((b) => {
       b.onclick = () => entryForm('one', all[Number(b.dataset.edit)]);
     });
+    main.querySelectorAll('[data-day]').forEach((b) => {
+      b.onclick = () => daySheet(b.dataset.day);
+    });
+    bindInstallCard(main);
+  }
+
+  // לוח חודשי: ימים עם דיווח צבועים
+  function mineCalendar(m) {
+    const [y, mo] = m.month.split('-').map(Number);
+    const first = new Date(y, mo - 1, 1).getDay();
+    const days = new Date(y, mo, 0).getDate();
+    const byDay = {};
+    m.entries.forEach((e) => { (byDay[e.date] = byDay[e.date] || []).push(e); });
+    let cells = HEB_DAYS.map((d) => `<div class="cal-h">${d}</div>`).join('');
+    for (let i = 0; i < first; i++) cells += '<div></div>';
+    for (let d = 1; d <= days; d++) {
+      const iso = `${m.month}-${pad(d)}`;
+      const list = byDay[iso] || [];
+      const ot = list.filter((e) => !e.cat);
+      const h = ot.reduce((s, e) => s + (Number(e.hours) || 0), 0);
+      const cls = !list.length ? '' : (ot.length ? ' has-ot' : ' has-cat');
+      const sub = !list.length ? '' : (h ? fmtH(h) : (list.find((e) => e.cat) || {}).cat || '•');
+      cells += `<button type="button" class="cal-d${cls}${iso === todayISO() ? ' today' : ''}" data-day="${iso}"><b>${d}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+    }
+    return cells;
+  }
+
+  // לחיצה על יום: הדיווחים של אותו יום, עם עריכה / מחיקה / הוספה
+  function daySheet(iso) {
+    const m = state.mine;
+    const list = m.entries.filter((e) => e.date === iso).sort((a, b) => a.start.localeCompare(b.start));
+    const d = dayOf(iso);
+    openSheet(`
+      <h2>יום ${d.w}, ${fmtDate(iso)}</h2>
+      ${list.length ? list.map((e, i) => entryCard(e, `
+        <div class="acts">
+          <button class="iconbtn" data-dedit="${i}" aria-label="עריכה">${ICON.edit}</button>
+          <button class="iconbtn del" data-ddel="${i}" aria-label="מחיקה">${ICON.trash}</button>
+        </div>`)).join('') : '<div class="empty">אין דיווח ביום הזה</div>'}
+      <button class="btn primary block" id="dadd">+ דיווח ליום הזה</button>`, (root) => {
+      root.querySelectorAll('[data-dedit]').forEach((b) => { b.onclick = () => entryForm('one', list[Number(b.dataset.dedit)]); });
+      root.querySelectorAll('[data-ddel]').forEach((b) => {
+        const e = list[Number(b.dataset.ddel)];
+        b.onclick = () => confirmSheet('למחוק את הדיווח?', `${entryText(e)}. השורה תימחק גם מהגיליון.`, 'מחיקה', async () => {
+          await run(() => api('deleteEntry', { month: m.month, row: e.row, sig: e.sig }), 'נמחק');
+          loadMine();
+        }, true);
+      });
+      root.querySelector('#dadd').onclick = () => entryForm('one', null, iso);
+    });
   }
 
   const diffHours = (a, b) => {
@@ -390,9 +518,9 @@
   });
 
   // edit = דיווח קיים לעריכה (אז אין לשוניות)
-  function entryForm(mode, edit) {
+  function entryForm(mode, edit, presetDate) {
     mode = edit ? 'one' : (mode || 'one');
-    const defDate = edit ? edit.date : (state.month === todayISO().slice(0, 7) ? todayISO() : `${state.month}-01`);
+    const defDate = edit ? edit.date : (presetDate || (state.month === todayISO().slice(0, 7) ? todayISO() : `${state.month}-01`));
     const tabs = edit ? '<h2>עריכת דיווח</h2>' : `
       <div class="seg" role="tablist">
         <button type="button" data-mode="one" class="${mode === 'one' ? 'on' : ''}">דיווח</button>
