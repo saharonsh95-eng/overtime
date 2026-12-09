@@ -730,6 +730,7 @@
           <div class="item">
             <div class="grow"><div class="ttl">${esc(t.tab)}</div><div class="sub">${t.email ? esc(t.email) : 'לא משויך'}</div></div>
             ${t.email ? `<button class="btn small ghost" data-urm="${esc(t.email)}">ביטול שיוך</button>` : ''}
+            <button class="iconbtn" data-tren="${i}" aria-label="עריכת שם" style="flex:none">${ICON.edit}</button>
             <button class="iconbtn del" data-tdel="${i}" aria-label="מחיקת שם">${ICON.trash}</button>
           </div>`).join('')}
         <form id="addt" style="display:flex;gap:8px;margin-top:12px">
@@ -800,6 +801,27 @@
         'מחיקה', async () => {
           await run(() => api('deleteTab', { tab: t.tab }), 'השם נמחק'); loadAdmin();
         }, true);
+    });
+    main.querySelectorAll('[data-tren]').forEach((b) => {
+      const t = tabs[Number(b.dataset.tren)];
+      b.onclick = () => openSheet(`
+        <h2>עריכת שם</h2>
+        <form id="ren">
+          <label class="field"><span>שם חדש</span><input class="input" name="name" value="${esc(t.tab)}" maxlength="40" required></label>
+          <p class="muted small">השם יתעדכן בלשונית בכל קובצי החודשים, וגם בשיוך${t.email ? ` של ${esc(t.email)}` : ''}. השעות שכבר דווחו נשארות.</p>
+          <div class="actions"><button class="btn ghost" type="button" id="rcn">ביטול</button><button class="btn primary" type="submit">שמירה</button></div>
+        </form>`, (root) => {
+        root.querySelector('#rcn').onclick = closeSheet;
+        root.querySelector('#ren').onsubmit = async (ev) => {
+          ev.preventDefault();
+          const name = ev.target.name.value.trim();
+          if (!name || name === t.tab) return closeSheet();
+          closeSheet();
+          try { await run(() => api('renameTab', { tab: t.tab, newName: name }), 'השם עודכן'); } catch (e) { return; }
+          state.mine = null;
+          loadAdmin();
+        };
+      });
     });
     document.getElementById('addt').onsubmit = async (ev) => {
       ev.preventDefault();

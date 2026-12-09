@@ -97,6 +97,14 @@
     removeUser: ({ email }) => { db.users = db.users.filter((u) => u.email !== email); return true; },
     addTab: ({ name }) => { if (TABS.includes(name)) fail('השם כבר קיים'); TABS.push(name); return { tab: name }; },
     deleteTab: ({ tab }) => { TABS = TABS.filter((t) => t !== tab); delete db.sheet[tab]; db.users = db.users.filter((u) => u.tab !== tab); return { deleted: 1 }; },
+    renameTab: ({ tab, newName }) => {
+      if (!TABS.includes(tab)) fail('השם לא נמצא');
+      if (TABS.includes(newName)) fail('השם כבר קיים');
+      TABS = TABS.map((t) => (t === tab ? newName : t));
+      if (db.sheet[tab]) { db.sheet[newName] = db.sheet[tab]; delete db.sheet[tab]; }
+      db.users.forEach((u) => { if (u.tab === tab) u.tab = newName; });
+      return { tab: newName };
+    },
     normalizeTabs: () => ({ fixed: TABS.length, notes: [] }),
     addOwner: ({ email }) => { if (!/@/.test(email)) fail('מייל לא תקין'); db.owners.push({ email, addedBy: me.email }); return true; },
     removeOwner: ({ email }) => { if (db.owners.length <= 1) fail('חייב להישאר לפחות מנהל אחד'); db.owners = db.owners.filter((o) => o.email !== email); return true; },
