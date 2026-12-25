@@ -1,6 +1,6 @@
 // Service worker – שומר את קבצי האפליקציה כדי שתיפתח מהר גם בקליטה חלשה.
 // כשמעדכנים קבצים, להעלות את מספר הגרסה כדי שהטלפונים יקבלו את החדש.
-const VERSION = 'ot-v9';
+const VERSION = 'ot-v10';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'mock.js', 'config.js', 'manifest.webmanifest', 'privacy.html',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
@@ -23,7 +23,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
-    fetch(req)
+    // no-cache: תמיד בודקים מול השרת אם יש גרסה חדשה (GitHub שומר קבצים במטמון 10 דקות)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         const copy = res.clone();
         caches.open(VERSION).then((c) => c.put(req, copy));
