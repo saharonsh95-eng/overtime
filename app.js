@@ -396,7 +396,7 @@
   const catsList = () => (state.mine && state.mine.categories) || (state.me && state.me.categories) || ['חופש', 'מחלה', 'סיור לימודי'];
   const catSummary = (cats) => Object.keys(cats || {}).map((c) => `<span class="chip vac">${esc(c)} · ${cats[c].days} ${cats[c].days === 1 ? 'יום' : 'ימים'}</span>`).join(' ');
 
-  function entryCard(e, actions) {
+  function entryCard(e, actions, extra) {
     const day = dayOf(e.date);
     const h = Number(e.hours);
     return `
@@ -409,10 +409,88 @@
             ${e.start || e.end ? `<span class="times num">${esc(e.start)}–${esc(e.end)}</span>` : ''}
           </div>
           ${e.note && e.note !== e.cat ? `<div class="note">${esc(e.note)}</div>` : ''}
+          ${extra ? `<div class="certrow">${extra}</div>` : ''}
         </div>
         ${actions || ''}
       </div>`;
   }
+
+  /* ---------- אישור מחלה ---------- */
+  const isSickNote = (n) => String(n || '').indexOf('מחלה') >= 0;
+
+  // תמונה מוקטנת ל-JPEG (עד 1600 פיקסלים) כדי שההעלאה תהיה מהירה; PDF נשלח כמו שהוא
+  async function prepareCertFile(file) {
+    const readB64 = (blob) => new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(',')[1] || '');
+      r.onerror = () => rej(new Error('לא הצלחתי לקרוא את הקובץ'));
+      r.readAsDataURL(blob);
+    });
+    const type = (file.type || '').toLowerCase();
+    if (type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+      if (file.size > 8 * 1024 * 1024) throw new Error('קובץ ה-PDF גדול מדי (עד 8MB)');
+      return { name: file.name, mime: 'application/pdf', data: await readB64(file) };
+    }
+    if (type && !type.startsWith('image/')) throw new Error('אפשר להעלות רק תמונה או קובץ PDF');
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.82));
+      if (blob) return { name: file.name.replace(/\.[^.]+$/, '') + '.jpg', mime: 'image/jpeg', data: await readB64(blob) };
+    } catch (e) { /* הדפדפן לא מצליח להציג את התמונה – שולחים את המקור */ }
+    if (file.size > 8 * 1024 * 1024) throw new Error('התמונה גדולה מדי (עד 8MB)');
+    return { name: file.name, mime: type || 'image/jpeg', data: await readB64(file) };
+  }
+
+  // חלון העלאת אישור מחלה. dates = הימים שהאישור שייך אליהם
+  function certSheet(dates) {
+    const byMonth = {};
+    dates.forEach((d) => { (byMonth[d.slice(0, 7)] = byMonth[d.slice(0, 7)] || []).push(d); });
+    const label = dates.length > 1 ? `${dates.length} ימי מחלה (${fmtDate(dates[0])}–${fmtDate(dates[dates.length - 1])})` : `יום המחלה ${fmtDate(dates[0])}`;
+    openSheet(`
+      <h2>אישור מחלה</h2>
+      <p class="muted" style="margin-top:-6px">אפשר להעלות עכשיו את האישור הרפואי עבור ${esc(label)}. הקישור יופיע בגיליון ליד שורת המחלה.</p>
+      <label class="filepick">
+        <input type="file" id="certf" accept="image/*,application/pdf" hidden>
+        <span class="btn ghost block" id="certbtn">📷 בחירת תמונה או PDF</span>
+      </label>
+      <div class="muted small" id="certname" style="margin:8px 2px 0;text-align:center"></div>
+      <div class="actions">
+        <button class="btn ghost" id="certno">ללא אישור</button>
+        <button class="btn primary" id="certup" disabled>העלאה</button>
+      </div>
+      <p class="muted small" style="margin:10px 2px 0">אפשר להעלות גם מאוחר יותר, בלחיצה על "העלאת אישור" ליד הדיווח.</p>`, (root) => {
+      const inp = root.querySelector('#certf');
+      const up = root.querySelector('#certup');
+      root.querySelector('#certbtn').onclick = () => inp.click();
+      inp.onchange = () => {
+        const f = inp.files && inp.files[0];
+        root.querySelector('#certname').textContent = f ? f.name : '';
+        up.disabled = !f;
+      };
+      root.querySelector('#certno').onclick = closeSheet;
+      up.onclick = async () => {
+        const f = inp.files && inp.files[0];
+        if (!f) return;
+        try {
+          await run(async () => {
+            const file = await prepareCertFile(f);
+            for (const month of Object.keys(byMonth)) await api('attachCertificate', { month, dates: byMonth[month], file });
+          }, 'האישור הועלה ✓');
+        } catch (e) { return; }
+        closeSheet();
+        loadMine();
+      };
+    });
+  }
+  const certLink = (e, attr) => (e.cat && isSickNote(e.note)
+    ? (e.cert ? '<span class="chip ok">📎 יש אישור</span>' : `<button type="button" class="linkbtn certadd" ${attr}>📎 העלאת אישור</button>`)
+    : '');
 
   const entryText = (e) => [fmtDate(e.date), e.start ? `${e.start}–${e.end}` : '', Number(e.hours) ? `${fmtH(e.hours)} שעות` : '', e.note].filter(Boolean).join(' · ');
 
@@ -440,7 +518,7 @@
         <div class="acts">
           <button class="iconbtn" data-edit="${i}" aria-label="עריכה">${ICON.edit}</button>
           <button class="iconbtn del" data-del="${i}" aria-label="מחיקה">${ICON.trash}</button>
-        </div>`)).join('')
+        </div>`, certLink(e, `data-cert="${i}"`))).join('')
         : '<div class="empty">אין דיווחים בחודש הזה</div>'}
     `;
     bindMonthbar('mine', (d) => { state.month = shiftMonth(state.month, d); loadMine(); });
@@ -453,6 +531,9 @@
     });
     main.querySelectorAll('[data-edit]').forEach((b) => {
       b.onclick = () => entryForm('one', all[Number(b.dataset.edit)]);
+    });
+    main.querySelectorAll('[data-cert]').forEach((b) => {
+      b.onclick = () => certSheet([all[Number(b.dataset.cert)].date]);
     });
     main.querySelectorAll('[data-day]').forEach((b) => {
       b.onclick = () => daySheet(b.dataset.day);
@@ -492,9 +573,10 @@
         <div class="acts">
           <button class="iconbtn" data-dedit="${i}" aria-label="עריכה">${ICON.edit}</button>
           <button class="iconbtn del" data-ddel="${i}" aria-label="מחיקה">${ICON.trash}</button>
-        </div>`)).join('') : '<div class="empty">אין דיווח ביום הזה</div>'}
+        </div>`, certLink(e, `data-dcert="${i}"`))).join('') : '<div class="empty">אין דיווח ביום הזה</div>'}
       <button class="btn primary block" id="dadd">+ דיווח ליום הזה</button>`, (root) => {
       root.querySelectorAll('[data-dedit]').forEach((b) => { b.onclick = () => entryForm('one', list[Number(b.dataset.dedit)]); });
+      root.querySelectorAll('[data-dcert]').forEach((b) => { b.onclick = () => certSheet([list[Number(b.dataset.dcert)].date]); });
       root.querySelectorAll('[data-ddel]').forEach((b) => {
         const e = list[Number(b.dataset.ddel)];
         b.onclick = () => confirmSheet('למחוק את הדיווח?', `${entryText(e)}. השורה תימחק גם מהגיליון.`, 'מחיקה', async () => {
@@ -582,6 +664,7 @@
         closeSheet();
         state.month = p.date.slice(0, 7);
         loadMine();
+        if (isSickNote(p.note) && !(edit && edit.cert)) certSheet([p.date]);
       };
     });
   }
@@ -668,6 +751,7 @@
         closeSheet();
         state.month = p.dates[0].slice(0, 7);
         loadMine();
+        if (isSickNote(p.note) && r.added) certSheet(p.dates);
       };
     });
   }

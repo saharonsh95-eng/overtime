@@ -67,6 +67,7 @@
     myEntries: ({ month }) => {
       const l = linkOf(me.email);
       const entries = rowsOf(l.tab, month);
+      entries.forEach((e) => { e.cat = ['חופש', 'מחלה', 'סיור לימודי'].find((c) => (e.note || '').includes(c)) || ''; });
       const has = db.months.some((m) => m.month === month);
       return { month, tab: l.tab, missingFile: !has, canCreate: !has && month > ym, entries, totals: { hours: sum(entries), count: entries.length } };
     },
@@ -104,6 +105,13 @@
       if (db.sheet[tab]) { db.sheet[newName] = db.sheet[tab]; delete db.sheet[tab]; }
       db.users.forEach((u) => { if (u.tab === tab) u.tab = newName; });
       return { tab: newName };
+    },
+    attachCertificate: ({ dates }) => {
+      const list = db.sheet[linkOf(me.email).tab] || [];
+      let n = 0;
+      list.forEach((e) => { if (dates.includes(e.date) && /מחלה/.test(e.note || '')) { e.cert = true; n++; } });
+      if (!n) fail('לא נמצא דיווח מחלה בימים האלה');
+      return { rows: n };
     },
     normalizeTabs: () => ({ fixed: TABS.length, notes: [] }),
     addOwner: ({ email }) => { if (!/@/.test(email)) fail('מייל לא תקין'); db.owners.push({ email, addedBy: me.email }); return true; },

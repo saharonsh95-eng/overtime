@@ -293,3 +293,8 @@ table.summary td .catline { font-weight: 400; }
 ol.steps { padding-inline-start: 22px; margin: 0 0 16px; line-height: 1.7; }
 ol.steps li { margin-bottom: 6px; }
 .ios-share { width: 18px; height: 18px; vertical-align: -3px; color: #0a84ff; }
+
+/* אישור מחלה */
+.certrow { margin-top: 6px; }
+.linkbtn.certadd { font-size: 14px; padding: 0; }
+.filepick { display: block; margin-top: 4px; }
