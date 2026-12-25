@@ -297,4 +297,5 @@ ol.steps li { margin-bottom: 6px; }
 /* אישור מחלה */
 .certrow { margin-top: 6px; }
 .linkbtn.certadd { font-size: 14px; padding: 0; }
-.filepick { display: block; margin-top: 4px; }
+.vh-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+#certno { margin-top: 8px; }

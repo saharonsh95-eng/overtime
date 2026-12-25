@@ -455,37 +455,38 @@
     openSheet(`
       <h2>אישור מחלה</h2>
       <p class="muted" style="margin-top:-6px">אפשר להעלות עכשיו את האישור הרפואי עבור ${esc(label)}. הקישור יופיע בגיליון ליד שורת המחלה.</p>
-      <label class="filepick">
-        <input type="file" id="certf" accept="image/*,application/pdf" hidden>
-        <span class="btn ghost block" id="certbtn">📷 בחירת תמונה או PDF</span>
-      </label>
-      <div class="muted small" id="certname" style="margin:8px 2px 0;text-align:center"></div>
-      <div class="actions">
-        <button class="btn ghost" id="certno">ללא אישור</button>
-        <button class="btn primary" id="certup" disabled>העלאה</button>
-      </div>
-      <p class="muted small" style="margin:10px 2px 0">אפשר להעלות גם מאוחר יותר, בלחיצה על "העלאת אישור" ליד הדיווח.</p>`, (root) => {
+      <input type="file" id="certf" accept="image/*,application/pdf" class="vh-input">
+      <button type="button" class="btn primary block" id="certbtn">📷 צילום או בחירת קובץ</button>
+      <div class="muted small" id="certname" style="margin:8px 2px 0;text-align:center;min-height:1.2em"></div>
+      <button type="button" class="btn ghost block" id="certno">ללא אישור</button>
+      <p class="muted small" style="margin:10px 2px 0">ההעלאה מתחילה מיד אחרי בחירת הקובץ. אפשר להעלות גם מאוחר יותר, בלחיצה על "העלאת אישור" ליד הדיווח.</p>`, (root) => {
       const inp = root.querySelector('#certf');
-      const up = root.querySelector('#certup');
-      root.querySelector('#certbtn').onclick = () => inp.click();
-      inp.onchange = () => {
-        const f = inp.files && inp.files[0];
-        root.querySelector('#certname').textContent = f ? f.name : '';
-        up.disabled = !f;
-      };
+      const btn = root.querySelector('#certbtn');
+      const nameEl = root.querySelector('#certname');
+      let sending = false;
+      btn.onclick = () => { if (!sending) { inp.value = ''; inp.click(); } };
       root.querySelector('#certno').onclick = closeSheet;
-      up.onclick = async () => {
+      const onPick = async () => {
         const f = inp.files && inp.files[0];
-        if (!f) return;
+        if (!f || sending) return;
+        sending = true;
+        nameEl.textContent = `מעלה: ${f.name}…`;
+        btn.disabled = true;
         try {
           await run(async () => {
             const file = await prepareCertFile(f);
             for (const month of Object.keys(byMonth)) await api('attachCertificate', { month, dates: byMonth[month], file });
           }, 'האישור הועלה ✓');
-        } catch (e) { return; }
+        } catch (e) {
+          sending = false; btn.disabled = false;
+          nameEl.textContent = 'ההעלאה נכשלה – אפשר לנסות שוב';
+          return;
+        }
         closeSheet();
         loadMine();
       };
+      inp.addEventListener('change', onPick);
+      inp.addEventListener('input', onPick);
     });
   }
   const certLink = (e, attr) => (e.cat && isSickNote(e.note)
